@@ -3,8 +3,10 @@ import IndexPage from 'flarum/components/IndexPage';
 import CommentPost from 'flarum/forum/components/CommentPost';
 import PostStream from 'flarum/forum/components/PostStream';
 import PostStreamState from 'flarum/forum/states/PostStreamState';
+import PostStreamScrubber from 'flarum/forum/components/PostStreamScrubber';
 import BlogPostController from '../components/BlogPostController';
 import BlogItemSidebar from '../components/BlogItemSidebar/BlogItemSidebar';
+// PostStreamScrubber is passed to BlogItemSidebar via attrs
 import Link from 'flarum/common/components/Link';
 import BlogOverview from './BlogOverview';
 import fullTime from 'flarum/common/helpers/fullTime';
@@ -25,7 +27,8 @@ export default class BlogItem extends Page {
 
     this.bodyClass = 'BlogItemPage';
 
-    this.near = m.route.param('near') || 1;
+    // FIX: 改回 0，避免 notification 跳转被强制定位到第1楼导致无限循环
+    this.near = m.route.param('near') || 0;
 
     this.loading = true;
     this.found = false;
@@ -87,7 +90,7 @@ export default class BlogItem extends Page {
 
     // Scroll to specific post
     if (this.near) {
-      this.stream.goToNumber(this.near || 1, true).then(() => {
+      this.stream.goToNumber(this.near || 0, true).then(() => {
         app.current.set('discussion', article);
         app.current.set('stream', this.stream);
       });
@@ -110,6 +113,7 @@ export default class BlogItem extends Page {
 
     const items = new ItemList();
 
+    // 保留你原来的 h3 标题样式
     items.add(
       'title',
       <h3
@@ -175,48 +179,33 @@ export default class BlogItem extends Page {
   }
 
   contentItems() {
-    const defaultImage = app.forum.attribute('blogDefaultImage')
-      ? `url(${app.forum.attribute('baseUrl')}/assets/${app.forum.attribute('blogDefaultImage')})`
-      : null;
-
-    const blogImage = this.article?.blogMeta()?.featuredImage?.() ? `url(${this.article.blogMeta().featuredImage()})` : defaultImage;
-
     const items = new ItemList();
 
-    // items.add(
-    //   'image',
-    //   <div
-    //     className={classList('FlarumBlog-Article-Image FlarumBlog-default-image', { 'FlarumBlog-Article-GhostImage': this.loading })}
-    //     style={{
-    //       backgroundImage: blogImage,
-    //       opacity: this.article?.isHidden?.() ? 0.4 : null,
-    //     }}
-    //   />,
-    //   100
-    // );
+    // 封面图保持隐藏（你原来的改动）
 
     if (this.article && (app.session.user?.canEdit?.() || this.article?.canRename?.() || this.article?.posts?.()?.[0]?.canEdit?.())) {
       items.add('editArticle', <BlogPostController article={this.article} />, 80);
     }
 
-    // Article Categories
+    // Article Categories（保留你原来的 /t/slug 格式）
     items.add(
       'categories',
       <div className="FlarumBlog-Article-Categories">
-        {!this.loading && this.article?.tags?.()?.map((tag) => <Link href={'/t/'+tag.slug()}>{tag.name()}</Link>)}
-
+        {!this.loading && this.article?.tags?.()?.map((tag) => <Link href={'/t/' + tag.slug()}>{tag.name()}</Link>)}
         {this.loading && [0, 1].map(() => <span className="FlarumBlog-Article-GhostCategory">Category</span>)}
       </div>,
       60
     );
+
+    // 保留你的 Dtag 复制功能
     const mid = this?.article?.id();
-    function copytoclip(mid){
-      navigator.clipboard.writeText(mid)
-      app.alerts.show({ type: "success" }, "复制Dtag成功")
+    function copytoclip(mid) {
+      navigator.clipboard.writeText(mid);
+      app.alerts.show({ type: 'success' }, '复制Dtag成功');
     }
     items.add(
       'items',
-      <div className="FlarumBlog-Article-Mid" onclick={() =>copytoclip(mid)}>
+      <div className="FlarumBlog-Article-Mid" onclick={() => copytoclip(mid)}>
         Dtag.{mid}
       </div>,
       70
@@ -279,7 +268,8 @@ export default class BlogItem extends Page {
       <div className={'FlarumBlogItem'}>
         <div className={'container'}>
           <div className={'FlarumBlog-Article'}>
-            <BlogItemSidebar article={this.article} loading={this.loading} />
+            {/* Sidebar — stream 传进去，Scrubber 在 Sidebar 内部渲染 */}
+            <BlogItemSidebar article={this.article} loading={this.loading} stream={this.stream} />
             <div className={'FlarumBlog-Article-Container'}>{this.articleItems().toArray()}</div>
           </div>
         </div>

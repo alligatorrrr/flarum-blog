@@ -10,8 +10,10 @@ import discussionRouting from './utils/discussionRouting';
 import BlogComposer from './pages/BlogComposer';
 import compat from './compat';
 import addSidebarNav from './utils/addSidebarNav';
-
 import BlogItem from './pages/BlogItem';
+import { extend } from 'flarum/common/extend';
+import HeaderSecondary from 'flarum/forum/components/HeaderSecondary';
+import PostStreamScrubber from 'flarum/forum/components/PostStreamScrubber';
 
 // Create our own modal manager
 import OverrideModalState from './states/OverrideModalState';
@@ -45,25 +47,23 @@ app.initializers.add(
     Discussion.prototype.blogMeta = Model.hasOne<BlogMeta>('blogMeta');
     Tag.prototype.isBlog = Model.attribute<boolean>('isBlog');
 
-    // Redirect discussions/tags to their blog post/overview
     redirector();
-
-    // Extend tag overview.
-    // Hide tags which are used as blog category
     extendTagOverview();
-
-    // Make that blog articles have a blog route and not a discussion route
     discussionRouting();
-
-    // Add a link to the blog to the IndexPage sidebar, if enabled.
     addSidebarNav();
-
-    /**
-     * Notice from V17: Temporary override due to lack of multi-dialogs!
-     *
-     * We'll open a PR to support multi-dialog to the Flarum main repo
-     */
     overrideModalManager();
+
+    // 手机端：在 HeaderSecondary 里注入 Scrubber，只在 BlogItem 页面时显示
+    extend(HeaderSecondary.prototype, 'items', function (items) {
+      const currentPage = app.current.get('stream');
+      if (!(app.current.matches(BlogItem)) || !currentPage) return;
+
+      items.add(
+        'blogScrubber',
+        m(PostStreamScrubber, { stream: currentPage, className: 'App-backControl' }),
+        -10
+      );
+    });
   },
   -100000
 );
